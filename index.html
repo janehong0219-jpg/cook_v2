@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>阿勛小廚神 v7.4 - 正式頭貼版</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        [v-cloak] { display: none; }
+        body { background-color: #f8fafc; font-family: "PingFang TC", "Microsoft JhengHei", sans-serif; -webkit-tap-highlight-color: transparent; }
+        .app-shell { max-width: 500px; margin: 0 auto; min-height: 100vh; background: #fff; box-shadow: 0 0 40px rgba(0,0,0,0.05); }
+        .chip { transition: all 0.2s; }
+        .chip.active { background: #ea580c !important; color: white !important; border-color: #ea580c !important; }
+        
+        /* 分頁按鈕 */
+        .tab-btn { position: relative; color: #94a3b8; transition: all 0.3s; }
+        .tab-btn.active { color: #0f172a; font-weight: 900; }
+        .tab-btn.active::after { content: ''; position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%); width: 20px; height: 3px; background: #ea580c; border-radius: 10px; }
+
+        /* 女友點評區 */
+        .gf-box { background: #fff1f2; border-radius: 12px; padding: 16px; border-left: 4px solid #f43f5e; position: relative; margin-top: 20px; transition: all 0.5s ease; }
+        .gf-box.warm-mode { background: #fff7ed; border-left-color: #f97316; }
+        .gf-icon { position: absolute; top: -10px; left: 10px; background: #f43f5e; color: white; padding: 2px 8px; border-radius: 12px; font-size: 10px; font-weight: bold; }
+        .gf-box.warm-mode .gf-icon { background: #f97316; }
+
+        .step-num { min-width: 24px; height: 24px; background: #ea580c; color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; margin-top: 2px; }
+
+        /* 心跳動畫 */
+        @keyframes heartbeat { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+        .secret-heart { animation: heartbeat 1.5s infinite; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div id="app" v-cloak class="app-shell flex flex-col">
+    
+    <header class="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-gray-100 px-5 py-4 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-full bg-white flex items-center justify-center overflow-hidden border border-orange-200 shadow-sm">
+                <img src="logo.jpg" alt="阿勛小廚神" class="w-full h-full object-cover">
+            </div>
+            <h1 class="text-lg font-black text-gray-800">阿勛小廚神 <span class="text-[10px] text-orange-500 font-bold bg-orange-50 px-2 py-0.5 rounded-full">v7.4</span></h1>
+        </div>
+        <button @click="selected = []" v-if="selected.length" class="text-sm text-red-500 font-bold hover:bg-red-50 px-3 py-1 rounded-full transition-colors">重選</button>
+    </header>
+
+    <main class="flex-1 overflow-y-auto pb-32">
+        <div class="p-5 space-y-6 bg-white">
+            <div v-for="(list, group) in categories" :key="group">
+                <h3 class="text-xs font-bold text-gray-400 mb-3 ml-1">{{ group }}</h3>
+                <div class="flex flex-wrap gap-2">
+                    <button v-for="item in list" :key="item" @click="toggle(item)"
+                        :class="['chip px-3 py-1.5 rounded-full text-sm font-medium border border-gray-200 text-gray-600', 
+                                selected.includes(item) ? 'active shadow-md' : 'bg-gray-50']">
+                        {{ item }}
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="h-2 bg-gray-50 border-t border-b border-gray-100"></div>
+
+        <div class="sticky top-[80px] z-40 bg-white/95 backdrop-blur px-6 pt-4 pb-2 flex gap-8 border-b border-gray-100 overflow-x-auto">
+            <button @click="currentTab = 'all'" :class="['tab-btn text-sm pb-2 shrink-0', currentTab === 'all' ? 'active' : '']">全部料理</button>
+            <button @click="currentTab = 'main'" :class="['tab-btn text-sm pb-2 shrink-0', currentTab === 'main' ? 'active' : '']">吃飽主食</button>
+            <button @click="currentTab = 'side'" :class="['tab-btn text-sm pb-2 shrink-0', currentTab === 'side' ? 'active' : '']">🍺 宵夜下酒</button>
+        </div>
+
+        <div class="px-5 pt-6 space-y-8">
+            <div v-if="filteredRecipes.length > 0">
+                <h2 class="text-lg font-black text-gray-800 flex items-center gap-2 mb-6">
+                    <i class="fas fa-check-circle text-green-500 text-sm"></i> 
+                    找到 {{ filteredRecipes.length }} 道料理
+                </h2>
+
+                <article v-for="recipe in filteredRecipes" :key="recipe.name" class="bg-white rounded-2xl shadow-xl shadow-gray-100 overflow-hidden border border-gray-100 mb-8 animate-fade-up">
+                    <div class="relative h-52">
+                        <img :src="recipe.img" class="w-full h-full object-cover">
+                        <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/80 to-transparent p-5 pt-12">
+                            <h3 class="text-2xl font-bold text-white mb-1">{{ recipe.name }}</h3>
+                            <div class="flex items-center text-white/90 text-xs font-medium gap-3">
+                                <span><i class="far fa-clock mr-1"></i>{{ recipe.time }}</span>
+                                <span v-if="recipe.type === 'side'" class="bg-orange-500 text-white px-2 py-0.5 rounded text-[10px]">下酒必備</span>
+                                <span v-else class="bg-blue-500 text-white px-2 py-0.5 rounded text-[10px]">主食</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-5">
+                        <div class="mb-5">
+                            <h4 class="text-xs font-black text-gray-400 uppercase mb-3 tracking-wider">所需食材</h4>
+                            <ul class="space-y-2 bg-slate-50 p-4 rounded-xl">
+                                <li v-for="(ing, idx) in recipe.ingredients" :key="idx" class="flex justify-between items-center text-sm border-b border-dashed border-gray-200 pb-2 last:border-0 last:pb-0">
+                                    <span class="text-gray-700 font-bold">{{ ing.name }}</span>
+                                    <span class="text-gray-500 text-xs">{{ ing.qty }}</span>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="mb-5">
+                            <h4 class="text-xs font-black text-gray-400 uppercase mb-3 tracking-wider">烹飪步驟</h4>
+                            <div class="space-y-4">
+                                <div v-for="(step, i) in recipe.steps" :key="i" class="flex gap-3 items-start">
+                                    <div class="step-num shrink-0">{{ i + 1 }}</div>
+                                    <p class="text-sm text-gray-600 leading-relaxed pt-0.5 text-justify">{{ step }}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div :class="['gf-box', recipe.showSecret ? 'warm-mode' : '']">
+                            <div class="gf-icon">
+                                <i :class="['fas mr-1', recipe.showSecret ? 'fa-heart' : 'fa-comment-dots']"></i>
+                                {{ recipe.showSecret ? '來自家人的真心話' : '女友犀利點評' }}
+                            </div>
+                            
+                            <p class="text-sm font-medium italic leading-relaxed transition-all" 
+                               :class="recipe.showSecret ? 'text-orange-800' : 'text-rose-700'">
+                                「{{ recipe.showSecret ? recipe.secretMsg : recipe.gf }}」
+                            </p>
+
+                            <div v-if="recipe.secretMsg && !recipe.showSecret" 
+                                 @click="triggerSecret(recipe)" 
+                                 class="absolute top-4 right-4 text-rose-300 hover:text-rose-500 secret-heart"
+                                 title="點我有驚喜">
+                                <i class="fas fa-heart"></i>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            </div>
+
+            <div v-else class="text-center py-16 opacity-50">
+                <i v-if="currentTab === 'side'" class="fas fa-beer text-5xl mb-4 text-gray-300"></i>
+                <i v-else class="fas fa-utensils text-5xl mb-4 text-gray-300"></i>
+                <h3 class="text-lg font-bold text-gray-400">
+                    {{ currentTab === 'side' ? '這裡沒有下酒菜...' : '找不到食譜...' }}
+                </h3>
+                <p class="text-sm text-gray-400 mt-2">請先選擇食材</p>
+            </div>
+        </div>
+    </main>
+</div>
+
+<script>
+const { createApp, ref, computed } = Vue;
+
+createApp({
+    setup() {
+        const selected = ref([]);
+        const currentTab = ref('all');
+        
+        const categories = {
+            '主食與肉類': ['雞腿肉', '牛肉', '豬肉', '雞蛋', '蝦子', '明太魚'],
+            '蔬菜': ['櫛瓜', '蔥', '洋蔥', '大蒜', '青花菜', '番茄', '辣椒'],
+            '其他': ['豆腐', '腐竹', '海苔', '馬鈴薯']
+        };
+
+        const recipes = ref([
+            // --- NEW: 椒鹽壽喜腐竹 ---
+            {
+                type: 'side',
+                tags: ['腐竹'],
+                name: '十分鐘上菜—椒鹽壽喜腐竹',
+                time: '10 分鐘',
+                img: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?w=800', 
+                ingredients: [
+                    { name: '新鮮黃金腐竹', qty: '1 盒' },
+                    { name: '壽喜燒鍋醬', qty: '1 匙' },
+                    { name: '紅辣椒、蒜頭', qty: '適量' },
+                    { name: '白胡椒粉、蒜粉', qty: '各 1 小匙' },
+                    { name: '香菜', qty: '2 株' }
+                ],
+                steps: [
+                    '腐竹洗淨擦乾，加少許鹽預先調味。',
+                    '起油鍋，將腐竹炸至金黃酥脆後撈出瀝油。',
+                    '趁熱拌入辣椒段、蒜末、香菜末、白胡椒粉與蒜粉。',
+                    '最後淋上壽喜燒醬汁，均勻拌開即可享用。'
+                ],
+                gf: '油炸腐竹？這根本就是吸油海綿吧！雖然加了壽喜燒醬很香，但你吃一口就是喝一口油，別以為是豆製品就很健康，吃完明天記得去跑 5 公里。'
+            },
+            // --- NEW: 辣拌明太魚乾絲 ---
+            {
+                type: 'side',
+                tags: ['明太魚'],
+                name: '韓廚下酒菜—辣拌明太魚',
+                time: '10 分鐘',
+                img: 'https://images.unsplash.com/photo-1580651315530-69c8e0026377?w=800', 
+                ingredients: [
+                    { name: '明太魚乾', qty: '150g' },
+                    { name: '韓式辣醬', qty: '3 大匙' },
+                    { name: '蜂蜜', qty: '2 大匙' },
+                    { name: '香油、白芝麻', qty: '各 1 大匙' },
+                    { name: '梅汁', qty: '2 大匙' }
+                ],
+                steps: [
+                    '明太魚乾先灑點開水抓拌一下軟化備用。',
+                    '將辣醬、香油、蜂蜜、梅汁在碗中攪拌均勻。',
+                    '放入魚乾，邊加少許開水邊翻拌，讓醬汁均勻沾附即可。'
+                ],
+                gf: '這道是韓劇看太多嗎？明太魚乾蛋白質很高是不錯，但那個韓式辣醬鈉含量超高，還加了蜂蜜！配啤酒是可以，但明天臉腫起來別怪我。'
+            },
+            // --- NEW: 義式鯷魚炒櫛瓜蝦仁 ---
+            {
+                type: 'side',
+                tags: ['櫛瓜', '蝦子'],
+                name: '義式鯷魚炒櫛瓜蝦仁',
+                time: '15 分鐘',
+                img: 'https://images.unsplash.com/photo-1551248429-40975aa4de74?w=800',
+                ingredients: [
+                    { name: '櫛瓜', qty: '1 條' },
+                    { name: '蝦仁', qty: '適量' },
+                    { name: '鯷魚', qty: '4 條' },
+                    { name: '洋蔥、蒜頭', qty: '適量' },
+                    { name: '青蔥、蒔蘿', qty: '少許' },
+                    { name: '魚露', qty: '少許' }
+                ],
+                steps: [
+                    '橄欖油與奶油炒香切碎的洋蔥。',
+                    '下鯷魚與櫛瓜拌炒，接著加入蒜粒與蝦仁，鍋邊嗆些許魚露。',
+                    '灑鹽和大量胡椒調味，起鍋前加入青蔥和蒔蘿。'
+                ],
+                gf: '終於有點像樣的料理了。櫛瓜和蝦仁熱量低，但那個鯷魚和魚露都很鹹，記得多喝水。還有，奶油不要手抖加太多！'
+            },
+            // --- 舊的：滑嫩番茄炒蛋 (彩蛋) ---
+            {
+                type: 'main',
+                tags: ['雞蛋', '番茄'],
+                name: '滑嫩番茄炒蛋',
+                time: '10 分鐘',
+                img: 'https://images.unsplash.com/photo-1529940316268-e245e031bcd1?w=800',
+                ingredients: [
+                    { name: '牛番茄', qty: '2 顆' },
+                    { name: '雞蛋', qty: '3 顆' },
+                    { name: '番茄醬', qty: '1 大匙' }
+                ],
+                steps: ['雞蛋炒半熟盛起，原鍋炒軟番茄。', '加入番茄醬煨煮，倒回雞蛋拌勻。'],
+                gf: '不要以為番茄炒蛋就很健康，番茄醬裡全是糖！自己煮記得少放點醬。',
+                secretMsg: '其實...我知道你工作很忙很累，但還是願意花時間為我們做飯。阿勛，謝謝你的用心，每一道菜都有家的味道，我們都吃得很幸福！❤️',
+                showSecret: false
+            },
+            // --- 舊的：一煎入魂櫛瓜 ---
+            {
+                type: 'side',
+                tags: ['櫛瓜'],
+                name: '一煎入魂 Juicy 煎櫛瓜',
+                time: '20 分鐘',
+                img: 'https://images.unsplash.com/photo-1590408546194-e532b26090c2?w=800',
+                ingredients: [{ name: '櫛瓜', qty: '1 條' }, { name: '鹽巴、胡椒', qty: '適量' }],
+                steps: ['櫛瓜切厚片，抓醃調味。', '中小火慢煎至雙面金黃焦香。'],
+                gf: '櫛瓜切這麼厚是很懂吃啦，但拿來當下酒菜，我看你這瓶啤酒的熱量比這整盤櫛瓜還高吧？'
+            },
+            // --- 舊的：照燒海苔豆腐 ---
+            {
+                type: 'side',
+                tags: ['豆腐', '海苔'],
+                name: '照燒海苔豆腐',
+                time: '15 分鐘',
+                img: 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800', 
+                ingredients: [{ name: '板豆腐', qty: '1 盒' }, { name: '海苔', qty: '1 片' }, { name: '照燒醬', qty: '50g' }],
+                steps: ['豆腐包海苔沾粉煎熟。', '加入照燒醬煨煮入味。'],
+                gf: '把豆腐包成鰻魚飯的樣子很有創意，但那個醬汁糖分超高，自己克制一點！'
+            },
+            // --- 舊的：蔥爆牛肉 ---
+            {
+                type: 'main',
+                tags: ['牛肉', '蔥', '大蒜', '辣椒'],
+                name: '熱炒店風－蔥爆牛肉',
+                time: '20 分鐘',
+                img: 'https://images.unsplash.com/photo-1603064755736-2e64032f9573?w=800',
+                ingredients: [{ name: '牛肉片', qty: '200g' }, { name: '青蔥', qty: '5 根' }],
+                steps: ['牛肉滑炒備用，爆香辛香料。', '混合快炒即可上桌。'],
+                gf: '這道菜是白飯殺手，但醬汁太鹹了！記得多配點水煮青菜平衡一下。'
+            },
+            // --- 舊的：醬燒雞腿 ---
+            {
+                type: 'main',
+                tags: ['雞腿肉', '蔥', '大蒜'],
+                name: '醬燒雞腿肉',
+                time: '20 分鐘',
+                img: 'https://img-global.cpcdn.com/recipes/20a65660600d862e/680x482cq70/%E9%86%AC%E7%87%92%E9%9B%9E%E8%85%BF%E8%82%89-%E9%A3%9F%E8%AD%9C%E6%88%90%E5%93%81%E7%85%A7.jpg',
+                ingredients: [{ name: '雞腿肉', qty: '2 隻' }, { name: '蔥', qty: '2 支' }],
+                steps: ['雞腿煎出油，加蒜爆香。', '加醬汁悶煮至收汁。'],
+                gf: '雞皮真的很油，既然用不沾鍋了，下次可以試試看去皮煎，對身體負擔比較小。'
+            }
+        ]);
+
+        const toggle = (i) => {
+            const idx = selected.value.indexOf(i);
+            if (idx > -1) selected.value.splice(idx, 1);
+            else selected.value.push(i);
+        };
+
+        const filteredRecipes = computed(() => {
+            let results = [];
+            if (selected.value.length === 0) results = []; 
+            else results = recipes.value.filter(r => r.tags.some(t => selected.value.includes(t)));
+            
+            if (currentTab.value === 'all') return results;
+            return results.filter(r => r.type === currentTab.value);
+        });
+
+        const triggerSecret = (recipe) => {
+            recipe.showSecret = true;
+        };
+
+        return { selected, categories, recipes, toggle, filteredRecipes, currentTab, triggerSecret };
+    }
+}).mount('#app');
+</script>
+
+</body>
+</html>
